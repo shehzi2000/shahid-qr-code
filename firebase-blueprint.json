@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "Member": {
+      "title": "Member",
+      "description": "A registered member (student/employee).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the member" },
+        "memberId": { "type": "string", "description": "Custom ID of the member" },
+        "phone": { "type": "string", "description": "Phone number" },
+        "email": { "type": "string", "description": "Email address" },
+        "qrCodeId": { "type": "string", "description": "Unique QR code identifier" },
+        "ownerId": { "type": "string", "description": "UID of the admin who created this member" },
+        "createdAt": { "type": "number", "description": "Timestamp of creation" }
+      },
+      "required": ["name", "memberId", "qrCodeId", "ownerId", "createdAt"]
+    },
+    "Attendance": {
+      "title": "Attendance",
+      "description": "An attendance record for a member.",
+      "type": "object",
+      "properties": {
+        "memberId": { "type": "string", "description": "Custom ID of the member" },
+        "memberName": { "type": "string", "description": "Name of the member" },
+        "date": { "type": "string", "description": "Date in YYYY-MM-DD format" },
+        "timeIn": { "type": "number", "description": "Timestamp of first scan" },
+        "timeOut": { "type": "number", "description": "Timestamp of second scan" },
+        "ownerId": { "type": "string", "description": "UID of the admin who owns this record" }
+      },
+      "required": ["memberId", "memberName", "date", "timeIn", "ownerId"]
+    }
+  },
+  "firestore": {
+    "/members/{documentId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Collection of members."
+    },
+    "/attendance/{documentId}": {
+      "schema": { "$ref": "#/entities/Attendance" },
+      "description": "Collection of attendance records."
+    }
+  }
+}

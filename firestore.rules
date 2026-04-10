@@ -1,0 +1,98 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: members
+    // Document ID: auto
+    // Fields:
+    //   - name: string (required, max 100 chars)
+    //   - memberId: string (required, max 50 chars)
+    //   - phone: string (optional, max 20 chars)
+    //   - email: string (optional, max 100 chars)
+    //   - qrCodeId: string (required, max 100 chars)
+    //   - ownerId: string (required, must match auth.uid)
+    //   - createdAt: number (required)
+    //
+    // Collection: attendance
+    // Document ID: auto
+    // Fields:
+    //   - memberId: string (required, max 50 chars)
+    //   - memberName: string (required, max 100 chars)
+    //   - date: string (required, YYYY-MM-DD)
+    //   - timeIn: number (required)
+    //   - timeOut: number (optional)
+    //   - ownerId: string (required, must match auth.uid)
+    //
+    // ===============================================================
+
+    // Helper Functions
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        request.auth.token.email == "m.raaiq.shahid@gmail.com" ||
+        request.auth.token.email == "zahidsaeed6@gmail.com"
+      );
+    }
+
+    function isOwner() {
+      return isAuthenticated() && request.auth.uid == resource.data.ownerId;
+    }
+
+    function isCreatingWithOwnerId() {
+      return isAuthenticated() && request.auth.uid == request.resource.data.ownerId;
+    }
+
+    function ownerIdUnchanged() {
+      return !('ownerId' in request.resource.data) || request.resource.data.ownerId == resource.data.ownerId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function isValidOptionalString(field, maxLen) {
+      return !(field in request.resource.data) || 
+             (request.resource.data[field] is string && request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidMember() {
+      return hasRequiredFields(['name', 'memberId', 'qrCodeId', 'ownerId', 'createdAt']) &&
+             request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 100 &&
+             request.resource.data.memberId is string && request.resource.data.memberId.size() > 0 && request.resource.data.memberId.size() <= 50 &&
+             request.resource.data.qrCodeId is string && request.resource.data.qrCodeId.size() > 0 && request.resource.data.qrCodeId.size() <= 100 &&
+             request.resource.data.createdAt is number &&
+             isValidOptionalString('phone', 20) &&
+             isValidOptionalString('email', 100);
+    }
+
+    function isValidAttendance() {
+      return hasRequiredFields(['memberId', 'memberName', 'date', 'timeIn', 'ownerId']) &&
+             request.resource.data.memberId is string && request.resource.data.memberId.size() > 0 && request.resource.data.memberId.size() <= 50 &&
+             request.resource.data.memberName is string && request.resource.data.memberName.size() > 0 && request.resource.data.memberName.size() <= 100 &&
+             request.resource.data.date is string && request.resource.data.date.matches("^\\d{4}-\\d{2}-\\d{2}$") &&
+             request.resource.data.timeIn is number &&
+             (!( 'timeOut' in request.resource.data ) || request.resource.data.timeOut is number);
+    }
+
+    match /members/{documentId} {
+      allow read: if isOwner() || isAdmin();
+      allow create: if (isCreatingWithOwnerId() || isAdmin()) && isValidMember();
+      allow update: if (isOwner() || isAdmin()) && (ownerIdUnchanged() || isAdmin()) && isValidMember();
+      allow delete: if isOwner() || isAdmin();
+    }
+
+    match /attendance/{documentId} {
+      allow read: if isOwner() || isAdmin();
+      allow create: if (isCreatingWithOwnerId() || isAdmin()) && isValidAttendance();
+      allow update: if (isOwner() || isAdmin()) && (ownerIdUnchanged() || isAdmin()) && isValidAttendance();
+      allow delete: if isOwner() || isAdmin();
+    }
+  }
+}
